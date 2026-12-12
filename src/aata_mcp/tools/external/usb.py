@@ -1,3 +1,3 @@
 """
-Define tools the agent use to interact with USB devices
+skipped for now
 """

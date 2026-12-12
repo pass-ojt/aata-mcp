@@ -9,3 +9,8 @@ wheels/
 # Virtual environments
 .venv
 AGENTS.md
+
+# Test artifacts
+artifacts/
+
+.ruff_cache

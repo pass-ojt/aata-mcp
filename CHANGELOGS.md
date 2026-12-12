@@ -1,0 +1,19 @@
+# Change logs
+- Date, a list of things changed, one line for each change
+- 2026-12-13:
+  - added typed common, environment, HMI, vehicle and smartphone models.
+  - added adb wrapper with device discovery and hmi/smartphone role selection.
+  - added environment status, device listing, hmi reset and reboot tools.
+  - added hmi observation tools for ui elements, text, app state, system state, screenshots and video.
+  - added hmi interaction tools for tap, long press, buttons, rotary controller, text and keys.
+  - added vehicle property listing, reading, writing and event injection tools.
+  - added smartphone status, app launch, key press and notification tools.
+  - returned hmi screenshots inline while also saving them under the artifact directory.
+  - added explicit device-role validation and reboot completion waiting.
+  - added readme usage notes and registered tool packages.
+  - removed sample test tools/resources.
+  - moved shared ui observation models into models/ui.py.
+  - added hmi swipe, scroll, tap-by-element, open-app and status-bar tools.
+  - added smartphone observation, screenshot, tap, long-press, swipe and scroll tools.
+  - added smartphone text entry, unlock, settings, bluetooth and panel shortcuts.
+  - fixed activity resolution for apps without a launcher category.
