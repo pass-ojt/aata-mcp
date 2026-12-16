@@ -1,1 +1,1 @@
-"""Pydantic models for AATA MCP tool inputs and outputs."""
+"""Typed inputs and outputs for the agent-facing tools."""

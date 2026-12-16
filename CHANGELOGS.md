@@ -1,5 +1,12 @@
 # Change logs
 - Date, a list of things changed, one line for each change
+- 2026-12-16:
+  - replaced the adb-shaped tools with an environment contract and 19 tester-facing tools.
+  - added semantic device and screen ids, capability checks and agent-facing errors.
+  - added an emulator adapter with multi-screen capture, touch, controls and vehicle signals.
+  - added discoverable external devices with unsupported connect/disconnect actions.
+  - removed UI-tree, package, keycode, status-bar and smartphone shortcut tools.
+  - added flat tool arguments generated from typed request models.
 - 2026-12-13:
   - added typed common, environment, HMI, vehicle and smartphone models.
   - added adb wrapper with device discovery and hmi/smartphone role selection.

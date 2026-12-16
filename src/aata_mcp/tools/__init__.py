@@ -1,1 +1,1 @@
-"""Agent-facing tools grouped by testing-environment package."""
+"""Tools that discover and manage the testing bench."""
