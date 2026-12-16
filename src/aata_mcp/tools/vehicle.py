@@ -23,22 +23,24 @@ from aata_mcp.tools.registry import model_tool
 def list_vehicle_signals(
     request: ListVehicleSignalsRequest,
 ) -> VehicleSignalList:
-    """Discover the vehicle signals that the HMI can control or react to.
+    """List the vehicle signals reported by the connected environment.
 
-    Purpose: Find the signal names, types, areas and allowed values needed by
-    the other vehicle tools.
+    Description: Returns the signal catalogue reported by the vehicle at
+    runtime: name, numeric id, access mode, change mode, supported areas
+    (with declared ranges when reported) and raw config values, whose
+    meaning is signal-specific. name_contains filters by case-insensitive
+    substring on the name; writable_only restricts the result to signals
+    with write access. limit caps the returned list, with total and
+    truncated reporting the full match count. Read-only. Availability
+    follows the vehicle access mode reported by inspect_environment:
+    listing is available in both read_write and list_only modes.
 
-    When to use: Before reading or writing a signal whose name or area is not
-    already known. Filter with name_contains when the catalogue is large.
+    Input: name_contains (optional), writable_only (optional), limit.
 
-    Input: optional name filter, optional writable-only filter and a result
-    limit.
+    Output: VehicleSignalList with signals, total and truncated.
 
-    Behavior: Read-only. The catalogue comes from the vehicle at runtime; no
-    signal names are hardcoded.
-
-    Output: Matching signals with their areas and declared numeric values. The
-    total and truncated fields show whether the limit cut the result.
+    Errors: DeviceNotFound when no ready head unit provides vehicle access;
+    ActionFailed when the vehicle reports no catalogue.
     """
 
     with environment_errors():
@@ -53,20 +55,22 @@ def read_vehicle_signal(
 ) -> VehicleSignalValues:
     """Read the current value of one vehicle signal.
 
-    Purpose: Establish a precondition or verify a postcondition against what
-    the car actually reports.
+    Description: Returns the value the vehicle currently reports for one
+    signal: a single area when area is given, otherwise every supported
+    area. Values are parsed into boolean, number or string, with a unit
+    when the vehicle reports one, plus the signal status per area.
+    Read-only. Reading requires the environment's read_write vehicle access
+    mode (see inspect_environment).
 
-    When to use: Before a scenario that depends on the car state, and after an
-    HMI action that should change a signal. Use list_vehicle_signals first when
-    the name or area is unknown.
+    Input: signal name or numeric id, area (optional; default: all areas).
 
-    Input: the signal name or numeric id, and an optional area id. Omit area to
-    read every supported area.
+    Output: VehicleSignalValues with one value per returned area.
 
-    Behavior: Read-only. The value is parsed into a boolean, number or string,
-    with its unit when the vehicle reports one.
-
-    Output: One value per returned area, with the signal status.
+    Errors: UnsupportedCapability when the environment's vehicle access is
+    list-only or unavailable; InvalidRequest for a malformed signal name or
+    a negative area; DeviceNotFound when no ready head unit provides
+    vehicle access; ActionFailed when the vehicle reports no value for the
+    signal and area.
     """
 
     with environment_errors():
@@ -77,21 +81,24 @@ def read_vehicle_signal(
 def set_vehicle_signal(request: SetVehicleSignalRequest) -> VehicleSignalValue:
     """Change a vehicle signal to a new persistent value.
 
-    Purpose: Set up a precondition such as gear position, cabin temperature or
-    an initial speed.
+    Description: Writes a new stored value for one area of a signal (area 0
+    for global signals) and reads it back, returning the applied value. Only
+    signals with write access accept a change; the value kind (boolean,
+    number or string) and accepted range are those the signal declares in
+    list_vehicle_signals. The stored value persists until changed again,
+    unlike emit_vehicle_signal's transient event. Writing requires the
+    environment's read_write vehicle access mode.
 
-    When to use: Before a scenario that depends on a specific car state. Use
-    emit_vehicle_signal instead when the scenario tests a one-shot change
-    rather than a new steady state.
+    Input: signal name or numeric id, area id, value.
 
-    Input: the signal name or id, the area id (0 for global signals) and the
-    new value.
+    Output: VehicleSignalValue for the written area, as read back.
 
-    Behavior: Writes the value through the vehicle bus and reads it back. Only
-    writable signals accept a change. The read-back value is what the HMI sees
-    and what a postcondition should assert.
-
-    Output: The applied value for the area that was written.
+    Errors: UnsupportedCapability when vehicle writing is unavailable in
+    the connected environment; InvalidRequest for a malformed signal name,
+    a negative area or a value of the wrong kind; DeviceNotFound when no
+    ready head unit provides vehicle access; ActionFailed when the vehicle
+    refuses the value (read-only signal or out of range) or the read-back
+    does not return the area.
     """
 
     with environment_errors():
@@ -104,20 +111,23 @@ def set_vehicle_signal(request: SetVehicleSignalRequest) -> VehicleSignalValue:
 def emit_vehicle_signal(request: EmitVehicleSignalRequest) -> SignalOutcome:
     """Fire a transient vehicle event for one signal.
 
-    Purpose: Exercise how the HMI reacts to a changing car signal without
-    changing the stored value first.
+    Description: Delivers one event carrying a value for one area of a
+    signal (area 0 for global signals) without changing the signal's stored
+    value: a subsequent read returns the stored value, not the emitted one.
+    Suitable for live inputs such as speed, gear or indicators, whose
+    effect is in the reaction they provoke rather than in stored state. The
+    result reports the delivered event only. Requires the environment's
+    read_write vehicle access mode.
 
-    When to use: Scenarios about warnings, indicators or live values such as
-    speed, gear or parking brake. Observe the screen after emitting.
+    Input: signal name or numeric id, area id, event value.
 
-    Input: the signal name or id, the area id (0 for global signals) and the
-    event value.
+    Output: SignalOutcome with the emitted signal, area, value and message.
 
-    Behavior: Sends one event through the vehicle bus. The event is transient;
-    it is not a persistent state change. Observe the HMI afterwards because a
-    successful emit only means the event was delivered.
-
-    Output: The emitted signal, area and value.
+    Errors: UnsupportedCapability when vehicle events are unavailable in
+    the connected environment; InvalidRequest for a malformed signal name,
+    a negative area or a value of the wrong kind; DeviceNotFound when no
+    ready head unit provides vehicle access; ActionFailed when the event
+    cannot be delivered.
     """
 
     with environment_errors():

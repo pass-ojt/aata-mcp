@@ -71,8 +71,8 @@ class TypeTextRequest(ScreenTarget):
     text: str = Field(
         min_length=1,
         description=(
-            "Text to type into the focused field. Newlines are not supported. "
-            "Tapping the field first is required."
+            "Text sent to the currently focused field. Newlines and control "
+            "characters are rejected; field selection is outside this action."
         ),
     )
 

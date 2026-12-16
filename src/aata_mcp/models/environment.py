@@ -17,8 +17,9 @@ class RebootDeviceRequest(DeviceTarget):
     wait: bool = Field(
         default=True,
         description=(
-            "Wait until the device finishes booting before returning. "
-            "Disable only when the next step does not need the device."
+            "True: the call returns only after boot completion is reported "
+            "(or the timeout expires). False: the call returns immediately "
+            "after the restart request."
         ),
     )
     timeout_s: int = Field(
@@ -41,13 +42,15 @@ class ConnectDeviceRequest(BaseModel):
     )
     host_id: str | None = Field(
         default=None,
-        description=("Id of the device to attach it to. Omit to use the head unit."),
+        description=(
+            "Id of the device to attach it to. Defaults to the head unit when omitted."
+        ),
     )
     port: str | None = Field(
         default=None,
         description=(
-            "Physical port to use, when the host reports named ports. "
-            "Omit to let the environment choose."
+            "Physical port, when the host reports named ports. Defaults to "
+            "an environment-selected port when omitted."
         ),
     )
 

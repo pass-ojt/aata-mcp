@@ -1,6 +1,11 @@
 # Change logs
 - Date, a list of things changed, one line for each change
 - 2026-12-16:
+  - removed all server instructions and persona from MCP advertisement; tools now only describe their actions (description/input/output/errors), with environment-agnostic wording connectable to any conforming environment.
+  - rewrote the contract with validated models, vehicle access modes and an explicit probe-only discovery rule for adapters.
+  - rewrote the adb adapter against verbatim device output: viewport-joined multi-display probing, SurfaceFlinger ids for capture/record, checked shell input, DPAD rotary, bounds-checked touch.
+  - removed invented default external devices; external inventory is now empty unless explicitly declared.
+  - vehicle catalogue now parses `dumpsys car_service` (works on user builds); read/set/emit honestly refuse on production builds instead of failing obscurely.
   - replaced the adb-shaped tools with an environment contract and 19 tester-facing tools.
   - added semantic device and screen ids, capability checks and agent-facing errors.
   - added an emulator adapter with multi-screen capture, touch, controls and vehicle signals.

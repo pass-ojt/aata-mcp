@@ -17,23 +17,24 @@ from aata_mcp.tools.registry import model_tool
 
 @mcp.tool()
 def inspect_environment() -> EnvironmentStatus:
-    """Report the testing bench: devices, screens, controls and vehicle access.
+    """Report devices, screens, controls, connections and vehicle access.
 
-    Purpose: Show what the tester can see and operate before a scenario starts.
-
-    When to use: Call this first in every scenario, and whenever the scenario
-    does not name the devices under test. The device and screen ids returned
-    here are the ids every other tool expects.
+    Description: Probes the connected testing environment and returns every
+    device found in it, with kind, status, capabilities, screens, physical
+    controls and physical connections, plus the vehicle access mode and a
+    one-paragraph summary. Devices appear only when present in the
+    environment at probe time. A device that is offline or booting is
+    reported with that status and cannot be operated through the other tools
+    until it becomes ready. The returned device, screen and control ids are
+    the identifiers accepted by the other tools, and the reported defaults
+    (head unit, primary screen) define the meaning of omitted optional ids
+    elsewhere. Read-only.
 
     Input: none.
 
-    Behavior: Read-only. Only devices currently present on the bench are
-    listed. A device that is offline or booting is reported but cannot be
-    operated until it becomes ready.
+    Output: EnvironmentStatus with devices, vehicle status and summary.
 
-    Output: Every device with its kind, status, capabilities, screens,
-    physical controls and physical connections; whether vehicle signals are
-    available; and a short summary of the bench.
+    Errors: ActionFailed when the environment cannot be probed.
     """
 
     with environment_errors():
@@ -42,19 +43,20 @@ def inspect_environment() -> EnvironmentStatus:
 
 @model_tool(mcp)
 def reset_device(request: ResetDeviceRequest) -> ActionOutcome:
-    """Return a device to a neutral state: awake, unlocked and on its home screen.
+    """Return a device to a neutral state: awake, unlocked, on its home screen.
 
-    Purpose: Give a scenario a clean starting point.
+    Description: Wakes the device, dismisses the lock screen when present and
+    performs the home action, independent of the app previously in front.
+    App data is not cleared and nothing is uninstalled. The result confirms
+    delivery of the wake/home actions, not any further screen state.
 
-    When to use: Between scenarios, after a previous test left an app open, or
-    when the screen is dark or shows the lock screen.
+    Input: device_id (optional; default: the head unit).
 
-    Input: device_id (optional, defaults to the head unit).
+    Output: ActionOutcome naming the device that was reset.
 
-    Behavior: Wakes the device, dismisses the lock screen and sends the Home
-    action. It does not clear app data or uninstall anything.
-
-    Output: The device that was reset and a short confirmation.
+    Errors: DeviceNotFound for an unknown device_id (the error lists the
+    known devices); DeviceNotReady when the device is offline or booting;
+    ActionFailed on transport failure.
     """
 
     with environment_errors():
@@ -68,23 +70,23 @@ def reset_device(request: ResetDeviceRequest) -> ActionOutcome:
 
 @model_tool(mcp)
 def reboot_device(request: RebootDeviceRequest) -> RebootResult:
-    """Restart a device and optionally wait until it finishes booting.
+    """Restart a device, optionally waiting until it finishes booting.
 
-    Purpose: Exercise boot behavior, or restore a device that stopped
-    responding.
+    Description: Requests a restart of the device, which is unavailable
+    during boot. With wait enabled (the default) the call returns after boot
+    completion is reported or after timeout_s, whichever comes first, and
+    the result states which happened and how long the wait took. With wait
+    disabled the call returns immediately after the restart request, with
+    ready=false and no waited time.
 
-    When to use: Scenarios that test startup, or as a recovery step after a
-    failed interaction. Do not use it when a scenario only needs a clean screen;
-    reset_device is faster.
+    Input: device_id (optional; default: the head unit), wait (boolean),
+    timeout_s (maximum boot wait in seconds when wait is true).
 
-    Input: device_id (optional, defaults to the head unit), whether to wait for
-    boot, and the maximum wait.
+    Output: RebootResult with ready, waited_seconds and a message.
 
-    Behavior: Requests a restart. With wait enabled, the tool returns only after
-    the device reports that boot completed, so a ready result means the next
-    tool call can run.
-
-    Output: Whether the device became ready and how long the wait took.
+    Errors: DeviceNotFound for an unknown device_id; DeviceNotReady when the
+    device cannot currently be restarted this way; ActionFailed when the
+    restart request cannot be delivered.
     """
 
     with environment_errors():
@@ -95,22 +97,22 @@ def reboot_device(request: RebootDeviceRequest) -> RebootResult:
 
 @model_tool(mcp)
 def connect_device(request: ConnectDeviceRequest) -> Connection:
-    """Physically attach an external device to the head unit.
+    """Physically attach an external device to a host device.
 
-    Purpose: Reproduce the tester plugging a USB storage device or a media
-    player into the car.
+    Description: Changes the physical connection of an external device (for
+    example USB storage or a media player) to the named host, optionally on
+    a named port. Changing physical connections is environment-dependent:
+    an environment without switching returns an unsupported error, meaning
+    the action is unavailable there rather than failed.
 
-    When to use: A scenario starts by connecting an external device and expects
-    the HMI to react to it.
+    Input: device_id of the external device, host_id (optional; default: the
+    head unit), port (optional; default: environment-selected).
 
-    Input: the external device_id from inspect_environment, an optional host_id
-    (defaults to the head unit) and an optional port.
+    Output: The resulting Connection (host, port, status) when supported.
 
-    Behavior: The current emulated bench cannot change physical connections and
-    returns an unsupported error. The tool is still the correct contract for a
-    bench that supports it; do not retry the same call after that error.
-
-    Output: The resulting connection when the environment supports it.
+    Errors: DeviceNotFound for an unknown external device or host (the error
+    lists the known ids); UnsupportedCapability when the connected
+    environment cannot change physical connections.
     """
 
     with environment_errors():
@@ -121,20 +123,21 @@ def connect_device(request: ConnectDeviceRequest) -> Connection:
 
 @model_tool(mcp)
 def disconnect_device(request: DisconnectDeviceRequest) -> Connection:
-    """Physically detach an external device from the head unit.
+    """Physically detach an external device from its host device.
 
-    Purpose: Reproduce the tester unplugging a USB storage device or a media
-    player.
+    Description: Changes the physical connection of an external device (for
+    example USB storage or a media player) to disconnected. Changing
+    physical connections is environment-dependent: an environment without
+    switching returns an unsupported error, meaning the action is
+    unavailable there rather than failed.
 
-    When to use: A scenario checks that the HMI notices a device removal.
+    Input: device_id of the external device.
 
-    Input: the external device_id from inspect_environment.
+    Output: The resulting Connection when supported.
 
-    Behavior: The current emulated bench cannot change physical connections and
-    returns an unsupported error. The tool is still the correct contract for a
-    bench that supports it; do not retry the same call after that error.
-
-    Output: The resulting connection when the environment supports it.
+    Errors: DeviceNotFound for an unknown external device; InvalidRequest
+    when the device is not connected to any host; UnsupportedCapability when
+    the connected environment cannot change physical connections.
     """
 
     with environment_errors():

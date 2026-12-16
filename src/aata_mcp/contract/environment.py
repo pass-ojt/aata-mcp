@@ -1,8 +1,31 @@
 """The protocol every testing environment must implement.
 
 The tools only depend on this protocol. Adapters translate it to their own
-technology: the current one drives Android Studio emulators over adb, but a
-real bench or another simulator can implement the same methods.
+technology: an emulator driver, a simulator, or a physical bench each
+implement the same methods. Swapping the testing environment means writing a
+new adapter against this protocol; the tools and the agent-facing vocabulary
+do not change.
+
+Adapter obligations (all of them, not just the method signatures):
+
+* **Probe, don't invent.** ``inspect`` returns only devices, screens,
+  controls and signals actually found in the environment at call time.
+  Nothing may be listed because it is configured, expected or remembered.
+  (An operator may explicitly declare bench inventory such as a USB stick
+  that has no digital presence; that declaration is part of the adapter's
+  configuration, never a default.)
+* **Stable semantic ids.** Device/screen/control ids are assigned by the
+  adapter and must stay stable for the lifetime of the adapter instance,
+  even across re-probes, so an id handed to the agent stays valid.
+* **Honest capabilities.** A device advertises a capability only if the
+  adapter can really perform it in this environment. When it cannot, the
+  method raises :class:`UnsupportedCapability` with the reason instead of
+  faking success.
+* **Agent-facing errors.** Every failure is a subclass of
+  :class:`aata_mcp.contract.errors.EnvironmentError` whose message says what
+  failed and what to do next, with no raw command output.
+* **Thread safety.** Tools may call an adapter from worker threads; shared
+  probe state must be locked or immutable.
 """
 
 from __future__ import annotations
@@ -44,7 +67,13 @@ class Environment(Protocol):
     # -- discovery ---------------------------------------------------------
 
     def inspect(self) -> EnvironmentStatus:
-        """Return devices, screens, controls and vehicle availability."""
+        """Probe and return devices, screens, controls and vehicle access.
+
+        This is the one discovery entry point: every device in the result
+        was found in the environment during this call (an adapter may reuse
+        a probe that is seconds old, but must never report devices it did
+        not probe).
+        """
 
     # -- observation -------------------------------------------------------
 
@@ -58,6 +87,11 @@ class Environment(Protocol):
         """Record a screen for a number of seconds."""
 
     # -- touch input -------------------------------------------------------
+    #
+    # Coordinates are pixels in the target screen's current orientation
+    # (the same space capture_screen returns and read_screen_text reports).
+    # An adapter must reject points outside the screen with InvalidRequest
+    # instead of sending them to the device blind.
 
     def tap(self, ref: ScreenRef, x: int, y: int) -> ResolvedScreen:
         """Touch one point on a screen and return the resolved screen."""
@@ -116,7 +150,7 @@ class Environment(Protocol):
     ) -> RebootResult:
         """Restart a device, optionally waiting for boot completion."""
 
-    # -- physical connections ---------------------------------------------
+    # -- physical connections ----------------------------------------------
 
     def connect_device(
         self, device_id: str, host_id: str | None, port: str | None

@@ -2,6 +2,11 @@
 
 This is the only module that knows adb exists. It exposes a small transport
 surface; device classification, ids and parsing live in the adapter.
+
+Transport failures raise :class:`AdbError`, which is deliberately *not* a
+contract error: the adapter translates it into an agent-facing
+``EnvironmentError`` without leaking raw adb output, keeping the detailed
+message available only through exception chaining.
 """
 
 from __future__ import annotations
@@ -11,14 +16,12 @@ import subprocess
 import time
 from dataclasses import dataclass
 
-from aata_mcp.contract.errors import ActionFailed
-
 ADB_BIN = os.getenv("ADB_BIN", "adb")
 DEFAULT_TIMEOUT = 30.0
 
 
-class AdbError(ActionFailed):
-    """An adb invocation failed."""
+class AdbError(Exception):
+    """An adb invocation failed (transport-level detail, not agent-facing)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +44,13 @@ def run(
     timeout: float = DEFAULT_TIMEOUT,
     binary: bool = False,
 ) -> bytes | str:
-    """Run one adb command and return stdout."""
+    """Run one adb command and return stdout.
+
+    Raises :class:`AdbError` on a missing executable, a timeout, or a
+    non-zero adb exit code. Note that ``adb shell`` reports most device-side
+    failures on stdout/stderr with exit code 0, so callers that care (input,
+    vehicle commands) must validate the output themselves.
+    """
 
     command = [ADB_BIN]
     if serial:
@@ -76,9 +85,69 @@ def run(
 
 
 def shell(serial: str, command: str, *, timeout: float = DEFAULT_TIMEOUT) -> str:
-    """Run a command inside the device shell and strip the output."""
+    """Run a command inside the device shell and return its combined output.
 
-    return str(run(["shell", command], serial=serial, timeout=timeout)).strip()
+    stdout and stderr are merged because device tools report usable errors
+    (``Unknown command``, Java exceptions) on either stream while adb still
+    exits 0. The combined output is stripped of surrounding whitespace.
+    """
+
+    argv = [ADB_BIN, "-s", serial, "shell", command]
+    try:
+        completed = subprocess.run(
+            argv,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+            text=True,
+            timeout=timeout,
+        )
+    except FileNotFoundError as exc:
+        raise AdbError(
+            f"The adb executable was not found ({ADB_BIN}). "
+            "Check that the Android SDK platform tools are installed."
+        ) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise AdbError(
+            f"adb did not answer within {timeout:g}s while running shell command"
+        ) from exc
+
+    output = completed.stdout.strip()
+    if completed.returncode != 0:
+        raise AdbError(f"adb shell command failed: {output or completed.returncode}")
+    return output
+
+
+def shell_checked(
+    serial: str, command: str, *, timeout: float = DEFAULT_TIMEOUT
+) -> str:
+    """Run a device shell command, raising if the device reports an error.
+
+    Many Android shell tools (``input``, ``cmd``) print failures such as
+    ``Unknown command: ...`` or a Java stack trace while exiting 0. Treating
+    that output as success silently swallows real failures, so any of those
+    markers turns the result into :class:`AdbError`.
+    """
+
+    output = shell(serial, command, timeout=timeout)
+    lowered = output.lower()
+    for marker in _FAILURE_MARKERS:
+        if marker in lowered:
+            raise AdbError(
+                f"device command failed ({marker}): {command!r}: {output[:300]}"
+            )
+    return output
+
+
+_FAILURE_MARKERS: tuple[str, ...] = (
+    "unknown command",
+    "exception occurred while executing",
+    "illegalargumentexception",
+    "securityexception",
+    "can't find service",
+    "can’t find service",
+    "no such file",
+)
 
 
 def exec_out(
@@ -100,9 +169,9 @@ def pull(
 
 
 def getprop(serial: str, name: str) -> str:
-    """Read one Android system property."""
+    """Read one Android system property (empty string when unset)."""
 
-    return shell(serial, f"getprop {name}").strip().strip("[]")
+    return shell(serial, f"getprop {name}").strip()
 
 
 def get_state(serial: str) -> str | None:
@@ -150,8 +219,8 @@ def wait_for_boot(
     """Wait until ADB is reachable and sys.boot_completed is 1.
 
     When ``require_reboot`` is true, first wait for the device to leave its
-    current booted state so an immediate check cannot mistake the old boot for
-    the new one.
+    current booted state so an immediate check cannot mistake the old boot
+    for the new one.
     """
 
     started = time.monotonic()

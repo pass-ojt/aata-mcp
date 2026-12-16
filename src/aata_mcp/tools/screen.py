@@ -24,20 +24,22 @@ from aata_mcp.tools.registry import model_tool
 def capture_screen(request: CaptureScreenRequest) -> CallToolResult:
     """Capture what is currently visible on a screen as an image.
 
-    Purpose: Be the tester's eyes. The image shows layout, icons, colours and
-    visual state that text cannot describe.
+    Description: Returns the screen's current visual state as a PNG image,
+    including layout, icons, colours and state that text cannot describe.
+    The image is returned inline and also saved as an artifact whose path is
+    reported. Image dimensions are the captured pixels, in the same pixel
+    space that the touch tools accept and read_screen_text reports.
+    Read-only: the device state is unchanged.
 
-    When to use: Before and after an interaction to verify a visual
-    post-condition, and whenever you need pixel coordinates to touch.
+    Input: device_id (optional; default: the head unit), screen_id
+    (optional; default: the device's primary screen).
 
-    Input: device_id (optional, defaults to the head unit) and screen_id
-    (optional, defaults to the primary screen).
+    Output: The PNG image plus device, screen and pixel size.
 
-    Behavior: Read-only. The PNG is returned inline and also saved as an
-    artifact for the test report.
-
-    Output: The image, plus the device, screen and pixel size that were
-    captured.
+    Errors: DeviceNotFound for an unknown device or screen (the error lists
+    the available ids); DeviceNotReady for a device that is not ready;
+    UnsupportedCapability when the screen cannot be captured in the
+    connected environment; ActionFailed for an unreadable image.
     """
 
     with environment_errors():
@@ -65,22 +67,22 @@ def capture_screen(request: CaptureScreenRequest) -> CallToolResult:
 def read_screen_text(request: ReadScreenTextRequest) -> ScreenText:
     """Read the visible text of a screen, with the pixel region of each block.
 
-    Purpose: Give the tester exact labels, values and menu items without
-    guessing them from an image. This behaves like OCR: text and position only.
+    Description: Returns the exact labels, values and menu items visible in
+    the screen's current viewport, each with the pixel region it occupies.
+    Text and position only, without layout, icons or visual styling. Pixel
+    regions are in the same space accepted by the touch tools, so a block's
+    centre is a valid touch coordinate. Availability is environment- and
+    screen-dependent. Read-only.
 
-    When to use: When a post-condition is a text value or a label, or when you
-    need to locate a text item before touching it. Prefer capture_screen for
-    layout, icons and visual state.
+    Input: device_id (optional; default: the head unit), screen_id
+    (optional; default: the device's primary screen).
 
-    Input: device_id (optional, defaults to the head unit) and screen_id
-    (optional, defaults to the primary screen).
+    Output: ScreenText with device, screen, size and text blocks.
 
-    Behavior: Read-only. Only text visible in the current viewport is returned.
-    The current emulation can read the main screen only; capture other screens
-    as images instead.
-
-    Output: Visible text blocks with their screen region. Touch the center of a
-    block with tap_screen.
+    Errors: UnsupportedCapability when text reading is unavailable for the
+    screen in the connected environment; DeviceNotFound for an unknown
+    device or screen; DeviceNotReady for a device that is not ready;
+    ActionFailed when the device returns unreadable content.
     """
 
     with environment_errors():
@@ -93,18 +95,22 @@ def read_screen_text(request: ReadScreenTextRequest) -> ScreenText:
 def record_screen(request: RecordScreenRequest) -> ScreenRecording:
     """Record a short video of a screen.
 
-    Purpose: Capture a transition that a single frame cannot prove, such as an
-    animation, a dismissal or a sequence of touches.
+    Description: Records the screen for the requested number of seconds and
+    saves the file as an artifact. Unlike a still image, the recording
+    covers transitions, animation and timing across the whole interval.
+    The recording is not returned inline; only its path, size and requested
+    duration are reported. Read-only: the device state is unchanged apart
+    from the recording itself.
 
-    When to use: When a scenario's post-condition is about motion or timing.
-    Capture still images before and after for what you need to verify yourself.
+    Input: device_id (optional; default: the head unit), screen_id
+    (optional; default: the device's primary screen), duration_s (1-30).
 
-    Input: device_id, screen_id and the recording length.
+    Output: ScreenRecording with device, screen, duration, size and path.
 
-    Behavior: Read-only. Records for a bounded number of seconds and saves the
-    file for the test report. The recording is not returned inline.
-
-    Output: The saved file path, its size and the requested duration.
+    Errors: UnsupportedCapability when recording is unavailable for the
+    screen; DeviceNotFound for an unknown device or screen;
+    DeviceNotReady for a device that is not ready; ActionFailed when the
+    recording file is empty.
     """
 
     with environment_errors():

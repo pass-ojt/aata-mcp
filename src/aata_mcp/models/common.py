@@ -6,14 +6,14 @@ from pydantic import BaseModel, Field
 
 
 class DeviceTarget(BaseModel):
-    """Selects one device on the bench."""
+    """Selects one device in the testing environment."""
 
     device_id: str | None = Field(
         default=None,
         description=(
             "Id of the device to act on, as reported by inspect_environment "
             "(for example 'head-unit' or 'phone-1'). "
-            "Omit to target the head unit."
+            "Defaults to the head unit when omitted."
         ),
     )
 
@@ -26,7 +26,7 @@ class ScreenTarget(DeviceTarget):
         description=(
             "Id of the screen to act on, as reported by inspect_environment "
             "(for example 'main' or 'display-2'). "
-            "Omit to target the device's primary screen."
+            "Defaults to the device's primary screen when omitted."
         ),
     )
 

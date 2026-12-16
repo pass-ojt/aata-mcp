@@ -42,7 +42,9 @@ class ReadVehicleSignalRequest(BaseModel):
     area: int | None = Field(
         default=None,
         ge=0,
-        description=("Area id to read. Omit to read every area the signal supports."),
+        description=(
+            "Area id to read. When omitted, every area the signal supports is read."
+        ),
     )
 
 
@@ -56,12 +58,12 @@ class SetVehicleSignalRequest(BaseModel):
     area: int = Field(
         default=0,
         ge=0,
-        description="Area id to write. Use 0 for global signals.",
+        description="Area id to write; 0 denotes a global signal.",
     )
     value: Scalar = Field(
         description=(
-            "New value. Use a boolean for switches, a number for numeric "
-            "signals, and a string only when the signal is textual."
+            "New value, of the kind the signal declares: boolean for "
+            "switches, number for numeric signals, string for textual ones."
         )
     )
 
@@ -76,12 +78,12 @@ class EmitVehicleSignalRequest(BaseModel):
     area: int = Field(
         default=0,
         ge=0,
-        description="Area id for the event. Use 0 for global signals.",
+        description="Area id for the event; 0 denotes a global signal.",
     )
     value: Scalar = Field(
         description=(
-            "Value carried by the event. Use it to simulate a sensor reading "
-            "or a state change that the HMI must react to."
+            "Value carried by the event, representing a sensor reading or a "
+            "state change at one moment; the stored signal value is unchanged."
         )
     )
 
