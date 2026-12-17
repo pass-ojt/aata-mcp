@@ -63,7 +63,7 @@ def capture_screen(request: CaptureScreenRequest) -> CallToolResult:
     )
 
 
-@model_tool(mcp)
+# @model_tool(mcp)
 def read_screen_text(request: ReadScreenTextRequest) -> ScreenText:
     """Read the visible text of a screen, with the pixel region of each block.
 
